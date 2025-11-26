@@ -1,0 +1,165 @@
+# Prometheus Configuration for Mukulah Universal Platform
+# Comprehensive metrics collection setup
+# Version: 1.0
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: 'mukulah-universal'
+    environment: 'production'
+
+# Alertmanager configuration
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+          - alertmanager:9093
+
+# Load rules once and periodically evaluate them
+rule_files:
+  - "rules/*.yml"
+
+# Scrape configurations
+scrape_configs:
+  # Prometheus itself
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # Node Exporter - System metrics
+  - job_name: 'node-exporter'
+    static_configs:
+      - targets: ['node-exporter:9100']
+    scrape_interval: 30s
+
+  # cAdvisor - Container metrics
+  - job_name: 'cadvisor'
+    static_configs:
+      - targets: ['cadvisor:8080']
+    scrape_interval: 30s
+
+  # Redis metrics
+  - job_name: 'redis'
+    static_configs:
+      - targets: ['redis-exporter:9121']
+    scrape_interval: 30s
+
+  # MongoDB metrics
+  - job_name: 'mongodb'
+    static_configs:
+      - targets: ['mongodb-exporter:9216']
+    scrape_interval: 30s
+
+  # Kong API Gateway metrics
+  - job_name: 'kong'
+    static_configs:
+      - targets: ['kong-gateway:8001']
+    metrics_path: /metrics
+    scrape_interval: 30s
+
+  # Application services
+  - job_name: 'user-service'
+    static_configs:
+      - targets: ['user-service:3001']
+    metrics_path: /metrics
+    scrape_interval: 15s
+
+  - job_name: 'product-service'
+    static_configs:
+      - targets: ['product-service:3002']
+    metrics_path: /metrics
+    scrape_interval: 15s
+
+  - job_name: 'order-service'
+    static_configs:
+      - targets: ['order-service:3003']
+    metrics_path: /metrics
+    scrape_interval: 15s
+
+  - job_name: 'payment-service'
+    static_configs:
+      - targets: ['payment-service:3004']
+    metrics_path: /metrics
+    scrape_interval: 15s
+
+  - job_name: 'notification-service'
+    static_configs:
+      - targets: ['notification-service:3005']
+    metrics_path: /metrics
+    scrape_interval: 15s
+
+  # Admin application
+  - job_name: 'admin-app'
+    static_configs:
+      - targets: ['admin-app:3000']
+    metrics_path: /api/metrics
+    scrape_interval: 30s
+
+  # Web application (future)
+  - job_name: 'web-app'
+    static_configs:
+      - targets: ['web-app:3001']
+    metrics_path: /api/metrics
+    scrape_interval: 30s
+
+  # Database sync service
+  - job_name: 'db-sync-service'
+    static_configs:
+      - targets: ['db-sync-service:3300']
+    metrics_path: /metrics
+    scrape_interval: 30s
+
+  # Storage services
+  - job_name: 'minio'
+    static_configs:
+      - targets: ['minio:9000']
+    metrics_path: /minio/v2/metrics/cluster
+    scrape_interval: 30s
+
+  # Load balancer metrics (nginx)
+  - job_name: 'nginx'
+    static_configs:
+      - targets: ['nginx-exporter:9113']
+    scrape_interval: 30s
+
+  # Blackbox exporter for endpoint monitoring
+  - job_name: 'blackbox'
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets:
+        - https://api.mukulah.com/health
+        - https://admin.mukulah.com/api/health
+        - https://app.mukulah.com/health
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115
+
+  # Advanced Cache Service Metrics
+  - job_name: 'cache-service'
+    static_configs:
+      - targets: ['mukulah-cache-metrics-exporter:9122']
+    scrape_interval: 15s
+    metrics_path: /metrics
+
+  # Custom application metrics
+  - job_name: 'custom-metrics'
+    static_configs:
+      - targets: ['metrics-collector:9200']
+    scrape_interval: 15s
+
+# Remote storage configuration (optional)
+# remote_write:
+#   - url: "https://prometheus-remote-write-endpoint.com/write"
+#     basic_auth:
+#       username: "username"
+#       password: "password"
+
+# Storage configuration handled via command line arguments
+# retention.time and retention.size are set in docker-compose.yml

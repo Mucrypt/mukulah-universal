@@ -1,0 +1,313 @@
+# Master Docker Compose for Mukulah Universal Platform
+# Orchestrates all services and infrastructure components
+# Version: 1.0
+
+version: '3.8'
+
+services:
+  # ===================
+  # Infrastructure Layer
+  # ===================
+  
+  # Kong API Gateway
+  kong-gateway:
+    image: kong:latest
+    container_name: mukulah-kong
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /kong/declarative/kong.yml
+      KONG_PROXY_ACCESS_LOG: /dev/stdout
+      KONG_ADMIN_ACCESS_LOG: /dev/stdout
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_LISTEN: "0.0.0.0:8001"
+      KONG_PLUGINS: "bundled,prometheus"
+    volumes:
+      - ./infrastructure/api-gateway/kong-gateway.yml:/kong/declarative/kong.yml
+    ports:
+      - "8000:8000"  # Proxy
+      - "8443:8443"  # Proxy SSL
+      - "8001:8001"  # Admin API
+      - "8444:8444"  # Admin API SSL
+    networks:
+      - mukulah-net
+    restart: unless-stopped
+
+  # Nginx Load Balancer
+  nginx-lb:
+    image: nginx:alpine
+    container_name: mukulah-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infrastructure/load-balancers/nginx.conf:/etc/nginx/nginx.conf
+      - ./ssl:/etc/ssl
+    depends_on:
+      - kong-gateway
+    networks:
+      - mukulah-net
+    restart: unless-stopped
+
+  # Redis Cluster (simplified for development)
+  redis-cluster:
+    image: redis:7-alpine
+    container_name: mukulah-redis
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes --requirepass mukulah_redis_2025
+    volumes:
+      - redis-data:/data
+    networks:
+      - mukulah-net
+    restart: unless-stopped
+
+  # ===================
+  # Database Layer
+  # ===================
+  
+  # MongoDB
+  mongodb:
+    image: mongo:7.0
+    container_name: mukulah-mongodb
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: mukulah_admin
+      MONGO_INITDB_ROOT_PASSWORD: mukulah_mongo_2025
+      MONGO_INITDB_DATABASE: mukulah_store
+    volumes:
+      - mongodb-data:/data/db
+    networks:
+      - mukulah-net
+    restart: unless-stopped
+
+  # ===================
+  # Storage Layer
+  # ===================
+  
+  # MinIO (S3-compatible storage)
+  minio:
+    image: minio/minio:latest
+    container_name: mukulah-minio
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: mukulah_admin
+      MINIO_ROOT_PASSWORD: mukulah_storage_2025
+    volumes:
+      - minio-data:/data
+    command: server /data --console-address ":9001"
+    networks:
+      - mukulah-net
+    restart: unless-stopped
+
+  # ===================
+  # Microservices Layer
+  # ===================
+  
+  # User Service
+  user-service:
+    build:
+      context: ./services/user-service
+      dockerfile: Dockerfile
+    container_name: mukulah-user-service
+    ports:
+      - "3001:3001"
+    environment:
+      - NODE_ENV=production
+      - PORT=3001
+      - SUPABASE_URL=${SUPABASE_URL}
+      - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
+      - REDIS_URL=redis://redis-cluster:6379
+      - LOG_LEVEL=info
+    depends_on:
+      - redis-cluster
+    networks:
+      - mukulah-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Product Service
+  product-service:
+    build:
+      context: ./services/product-service
+      dockerfile: Dockerfile
+    container_name: mukulah-product-service
+    ports:
+      - "3002:3002"
+    environment:
+      - NODE_ENV=production
+      - PORT=3002
+      - SUPABASE_URL=${SUPABASE_URL}
+      - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
+      - MONGODB_URL=mongodb://mukulah_admin:mukulah_mongo_2025@mongodb:27017/mukulah_store
+      - REDIS_URL=redis://redis-cluster:6379
+      - MINIO_ENDPOINT=minio:9000
+      - MINIO_ACCESS_KEY=mukulah_admin
+      - MINIO_SECRET_KEY=mukulah_storage_2025
+    depends_on:
+      - redis-cluster
+      - mongodb
+      - minio
+    networks:
+      - mukulah-net
+    restart: unless-stopped
+
+  # Order Service
+  order-service:
+    build:
+      context: ./services/order-service
+      dockerfile: Dockerfile
+    container_name: mukulah-order-service
+    ports:
+      - "3003:3003"
+    environment:
+      - NODE_ENV=production
+      - PORT=3003
+      - SUPABASE_URL=${SUPABASE_URL}
+      - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
+      - REDIS_URL=redis://redis-cluster:6379
+    depends_on:
+      - redis-cluster
+      - user-service
+      - product-service
+    networks:
+      - mukulah-net
+    restart: unless-stopped
+
+  # Payment Service
+  payment-service:
+    build:
+      context: ./services/payment-service
+      dockerfile: Dockerfile
+    container_name: mukulah-payment-service
+    ports:
+      - "3004:3004"
+    environment:
+      - NODE_ENV=production
+      - PORT=3004
+      - SUPABASE_URL=${SUPABASE_URL}
+      - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
+      - REDIS_URL=redis://redis-cluster:6379
+      - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY}
+    depends_on:
+      - redis-cluster
+    networks:
+      - mukulah-net
+    restart: unless-stopped
+
+  # Notification Service
+  notification-service:
+    build:
+      context: ./services/notification-service
+      dockerfile: Dockerfile
+    container_name: mukulah-notification-service
+    ports:
+      - "3005:3005"
+    environment:
+      - NODE_ENV=production
+      - PORT=3005
+      - REDIS_URL=redis://redis-cluster:6379
+      - SENDGRID_API_KEY=${SENDGRID_API_KEY}
+      - TWILIO_ACCOUNT_SID=${TWILIO_ACCOUNT_SID}
+      - TWILIO_AUTH_TOKEN=${TWILIO_AUTH_TOKEN}
+    depends_on:
+      - redis-cluster
+    networks:
+      - mukulah-net
+    restart: unless-stopped
+
+  # ===================
+  # Application Layer
+  # ===================
+  
+  # Admin Application
+  admin-app:
+    build:
+      context: ./e-com-app-admin
+      dockerfile: Dockerfile
+    container_name: mukulah-admin-app
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - NEXT_PUBLIC_SUPABASE_URL=${SUPABASE_URL}
+      - NEXT_PUBLIC_SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}
+      - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - CLOUDINARY_CLOUD_NAME=${CLOUDINARY_CLOUD_NAME}
+      - CLOUDINARY_API_KEY=${CLOUDINARY_API_KEY}
+      - CLOUDINARY_API_SECRET=${CLOUDINARY_API_SECRET}
+    depends_on:
+      - user-service
+      - product-service
+      - order-service
+    networks:
+      - mukulah-net
+    restart: unless-stopped
+
+  # ===================
+  # Monitoring Layer
+  # ===================
+  
+  # Prometheus
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: mukulah-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./infrastructure/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--storage.tsdb.retention.time=30d'
+      - '--web.enable-lifecycle'
+    networks:
+      - mukulah-net
+    restart: unless-stopped
+
+  # Grafana
+  grafana:
+    image: grafana/grafana:latest
+    container_name: mukulah-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=mukulah_grafana_2025
+    volumes:
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    networks:
+      - mukulah-net
+    restart: unless-stopped
+
+volumes:
+  redis-data:
+    driver: local
+  mongodb-data:
+    driver: local
+  minio-data:
+    driver: local
+  prometheus-data:
+    driver: local
+  grafana-data:
+    driver: local
+
+networks:
+  mukulah-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/16

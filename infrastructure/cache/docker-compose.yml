@@ -1,0 +1,159 @@
+# Advanced Redis Cluster Setup with Performance Optimizations
+# Mukulah Universal Platform - Production Cache Layer  
+# Version: 2.0 - Enhanced for High Performance
+
+version: '3.8'
+
+services:
+  # Redis Master Nodes
+  redis-master-1:
+    image: redis:7-alpine
+    container_name: redis-master-1
+    ports:
+      - "7001:6379"
+      - "17001:16379"
+    volumes:
+      - ./redis-cluster.conf:/usr/local/etc/redis/redis.conf
+      - redis-master-1-data:/data
+    command: redis-server /usr/local/etc/redis/redis.conf
+    networks:
+      - redis-cluster-net
+    environment:
+      - REDIS_CLUSTER_ANNOUNCE_IP=redis-master-1
+    restart: unless-stopped
+
+  redis-master-2:
+    image: redis:7-alpine
+    container_name: redis-master-2
+    ports:
+      - "7002:6379"
+      - "17002:16379"
+    volumes:
+      - ./redis-cluster.conf:/usr/local/etc/redis/redis.conf
+      - redis-master-2-data:/data
+    command: redis-server /usr/local/etc/redis/redis.conf
+    networks:
+      - redis-cluster-net
+    environment:
+      - REDIS_CLUSTER_ANNOUNCE_IP=redis-master-2
+    restart: unless-stopped
+
+  redis-master-3:
+    image: redis:7-alpine
+    container_name: redis-master-3
+    ports:
+      - "7003:6379"
+      - "17003:16379"
+    volumes:
+      - ./redis-cluster.conf:/usr/local/etc/redis/redis.conf
+      - redis-master-3-data:/data
+    command: redis-server /usr/local/etc/redis/redis.conf
+    networks:
+      - redis-cluster-net
+    environment:
+      - REDIS_CLUSTER_ANNOUNCE_IP=redis-master-3
+    restart: unless-stopped
+
+  # Redis Slave Nodes
+  redis-slave-1:
+    image: redis:7-alpine
+    container_name: redis-slave-1
+    ports:
+      - "7004:6379"
+      - "17004:16379"
+    volumes:
+      - ./redis-cluster.conf:/usr/local/etc/redis/redis.conf
+      - redis-slave-1-data:/data
+    command: redis-server /usr/local/etc/redis/redis.conf
+    networks:
+      - redis-cluster-net
+    environment:
+      - REDIS_CLUSTER_ANNOUNCE_IP=redis-slave-1
+    restart: unless-stopped
+
+  redis-slave-2:
+    image: redis:7-alpine
+    container_name: redis-slave-2
+    ports:
+      - "7005:6379"
+      - "17005:16379"
+    volumes:
+      - ./redis-cluster.conf:/usr/local/etc/redis/redis.conf
+      - redis-slave-2-data:/data
+    command: redis-server /usr/local/etc/redis/redis.conf
+    networks:
+      - redis-cluster-net
+    environment:
+      - REDIS_CLUSTER_ANNOUNCE_IP=redis-slave-2
+    restart: unless-stopped
+
+  redis-slave-3:
+    image: redis:7-alpine
+    container_name: redis-slave-3
+    ports:
+      - "7006:6379"
+      - "17006:16379"
+    volumes:
+      - ./redis-cluster.conf:/usr/local/etc/redis/redis.conf
+      - redis-slave-3-data:/data
+    command: redis-server /usr/local/etc/redis/redis.conf
+    networks:
+      - redis-cluster-net
+    environment:
+      - REDIS_CLUSTER_ANNOUNCE_IP=redis-slave-3
+    restart: unless-stopped
+
+  # Redis Cluster Setup Container
+  redis-cluster-setup:
+    image: redis:7-alpine
+    container_name: redis-cluster-setup
+    depends_on:
+      - redis-master-1
+      - redis-master-2
+      - redis-master-3
+      - redis-slave-1
+      - redis-slave-2
+      - redis-slave-3
+    networks:
+      - redis-cluster-net
+    command: >
+      sh -c "
+        sleep 10 &&
+        redis-cli --cluster create 
+        redis-master-1:6379 
+        redis-master-2:6379 
+        redis-master-3:6379 
+        redis-slave-1:6379 
+        redis-slave-2:6379 
+        redis-slave-3:6379 
+        --cluster-replicas 1 
+        --cluster-yes
+      "
+    restart: "no"
+
+  # Redis Insight for cluster monitoring
+  redis-insight:
+    image: redislabs/redisinsight:latest
+    container_name: redis-insight
+    ports:
+      - "8001:8001"
+    networks:
+      - redis-cluster-net
+    environment:
+      - RIPORT=8001
+    restart: unless-stopped
+
+volumes:
+  redis-master-1-data:
+  redis-master-2-data:
+  redis-master-3-data:
+  redis-slave-1-data:
+  redis-slave-2-data:
+  redis-slave-3-data:
+
+networks:
+  redis-cluster-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16

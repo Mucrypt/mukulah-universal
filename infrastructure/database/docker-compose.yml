@@ -1,0 +1,116 @@
+# Database Configuration for Mukulah Universal Platform
+# Multi-database architecture with Supabase, MongoDB, and SQL Server
+# Version: 1.0
+
+# Docker Compose for Database Services
+version: '3.8'
+
+services:
+  # MongoDB Atlas connection service (for local development)
+  mongodb:
+    image: mongo:7.0
+    container_name: mukulah-mongodb
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: mukulah_admin
+      MONGO_INITDB_ROOT_PASSWORD: mukulah_mongo_2025
+      MONGO_INITDB_DATABASE: mukulah_store
+    volumes:
+      - mongodb-data:/data/db
+      - ./mongodb/init:/docker-entrypoint-initdb.d
+      - ./mongodb/mongod.conf:/etc/mongod.conf
+    networks:
+      - database-net
+    restart: unless-stopped
+    command: mongod --config /etc/mongod.conf
+
+  # MongoDB Express (Admin Interface)
+  mongo-express:
+    image: mongo-express:latest
+    container_name: mukulah-mongo-express
+    ports:
+      - "8081:8081"
+    environment:
+      ME_CONFIG_MONGODB_ADMINUSERNAME: mukulah_admin
+      ME_CONFIG_MONGODB_ADMINPASSWORD: mukulah_mongo_2025
+      ME_CONFIG_MONGODB_URL: mongodb://mukulah_admin:mukulah_mongo_2025@mongodb:27017/
+      ME_CONFIG_BASICAUTH_USERNAME: admin
+      ME_CONFIG_BASICAUTH_PASSWORD: mukulah_2025
+    depends_on:
+      - mongodb
+    networks:
+      - database-net
+    restart: unless-stopped
+
+  # SQL Server (for analytics and reporting)
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: mukulah-sqlserver
+    ports:
+      - "1433:1433"
+    environment:
+      SA_PASSWORD: "Mukulah_SQL_2025!"
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Developer"
+    volumes:
+      - sqlserver-data:/var/opt/mssql
+      - ./sqlserver/init:/docker-entrypoint-initdb.d
+    networks:
+      - database-net
+    restart: unless-stopped
+
+  # Database Sync Service
+  db-sync-service:
+    build:
+      context: ./sync-service
+      dockerfile: Dockerfile
+    container_name: mukulah-db-sync
+    ports:
+      - "3300:3300"
+    environment:
+      - NODE_ENV=production
+      - SUPABASE_URL=${SUPABASE_URL}
+      - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
+      - MONGODB_URL=mongodb://mukulah_admin:mukulah_mongo_2025@mongodb:27017/mukulah_store
+      - SQLSERVER_URL=mssql://sa:Mukulah_SQL_2025!@sqlserver:1433/mukulah_analytics
+      - REDIS_URL=redis://redis-cluster:6379
+    depends_on:
+      - mongodb
+      - sqlserver
+    networks:
+      - database-net
+    restart: unless-stopped
+
+  # Database Migration Service
+  migration-service:
+    build:
+      context: ./migration-service
+      dockerfile: Dockerfile
+    container_name: mukulah-migration
+    environment:
+      - NODE_ENV=production
+      - SUPABASE_URL=${SUPABASE_URL}
+      - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
+      - MONGODB_URL=mongodb://mukulah_admin:mukulah_mongo_2025@mongodb:27017/mukulah_store
+      - SQLSERVER_URL=mssql://sa:Mukulah_SQL_2025!@sqlserver:1433/mukulah_analytics
+    depends_on:
+      - mongodb
+      - sqlserver
+      - db-sync-service
+    networks:
+      - database-net
+    restart: "no"  # Run once for migrations
+
+volumes:
+  mongodb-data:
+    driver: local
+  sqlserver-data:
+    driver: local
+
+networks:
+  database-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.22.0.0/16

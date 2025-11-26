@@ -1,0 +1,225 @@
+# Cache Infrastructure Alert Rules
+# Prometheus alerting rules for Advanced Cache Service
+# Version: 1.0
+
+groups:
+  - name: cache.rules
+    rules:
+      # Cache Hit Rate Alerts
+      - alert: CacheHitRateLow
+        expr: cache_hit_rate_ratio < 0.8
+        for: 5m
+        labels:
+          severity: warning
+          component: cache
+          service: advanced-cache-service
+        annotations:
+          summary: "Cache hit rate is low"
+          description: "Cache hit rate is {{ $value | humanizePercentage }} for service {{ $labels.service }}, which is below the 80% threshold"
+          runbook_url: "https://docs.mukulah.com/runbooks/cache-hit-rate-low"
+
+      - alert: CacheHitRateCritical
+        expr: cache_hit_rate_ratio < 0.5
+        for: 2m
+        labels:
+          severity: critical
+          component: cache
+          service: advanced-cache-service
+        annotations:
+          summary: "Cache hit rate is critically low"
+          description: "Cache hit rate is {{ $value | humanizePercentage }} for service {{ $labels.service }}, which is below the 50% critical threshold"
+          runbook_url: "https://docs.mukulah.com/runbooks/cache-hit-rate-critical"
+
+      # Response Time Alerts
+      - alert: CacheResponseTimeHigh
+        expr: histogram_quantile(0.95, rate(cache_response_time_seconds_bucket[5m])) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+          component: cache
+          service: advanced-cache-service
+        annotations:
+          summary: "Cache response time is high"
+          description: "95th percentile cache response time is {{ $value }}s for service {{ $labels.service }}, which is above 100ms"
+          runbook_url: "https://docs.mukulah.com/runbooks/cache-response-time-high"
+
+      - alert: CacheResponseTimeCritical
+        expr: histogram_quantile(0.95, rate(cache_response_time_seconds_bucket[5m])) > 0.5
+        for: 2m
+        labels:
+          severity: critical
+          component: cache
+          service: advanced-cache-service
+        annotations:
+          summary: "Cache response time is critically high"
+          description: "95th percentile cache response time is {{ $value }}s for service {{ $labels.service }}, which is above 500ms"
+          runbook_url: "https://docs.mukulah.com/runbooks/cache-response-time-critical"
+
+      # Error Rate Alerts
+      - alert: CacheErrorRateHigh
+        expr: rate(cache_errors_total[5m]) > 10
+        for: 5m
+        labels:
+          severity: warning
+          component: cache
+          service: advanced-cache-service
+        annotations:
+          summary: "Cache error rate is high"
+          description: "Cache error rate is {{ $value }} errors/sec for service {{ $labels.service }}"
+          runbook_url: "https://docs.mukulah.com/runbooks/cache-error-rate-high"
+
+      - alert: CacheErrorRateCritical
+        expr: rate(cache_errors_total[5m]) > 50
+        for: 2m
+        labels:
+          severity: critical
+          component: cache
+          service: advanced-cache-service
+        annotations:
+          summary: "Cache error rate is critically high"
+          description: "Cache error rate is {{ $value }} errors/sec for service {{ $labels.service }}"
+          runbook_url: "https://docs.mukulah.com/runbooks/cache-error-rate-critical"
+
+      # Circuit Breaker Alerts
+      - alert: CacheCircuitBreakerOpen
+        expr: cache_circuit_breaker_state == 2
+        for: 1m
+        labels:
+          severity: critical
+          component: cache
+          service: advanced-cache-service
+        annotations:
+          summary: "Cache circuit breaker is open"
+          description: "Cache circuit breaker is open for service {{ $labels.service }}, indicating persistent failures"
+          runbook_url: "https://docs.mukulah.com/runbooks/cache-circuit-breaker-open"
+
+      - alert: CacheCircuitBreakerHalfOpen
+        expr: cache_circuit_breaker_state == 1
+        for: 5m
+        labels:
+          severity: warning
+          component: cache
+          service: advanced-cache-service
+        annotations:
+          summary: "Cache circuit breaker is half-open"
+          description: "Cache circuit breaker has been half-open for 5+ minutes for service {{ $labels.service }}"
+          runbook_url: "https://docs.mukulah.com/runbooks/cache-circuit-breaker-half-open"
+
+      # Memory Usage Alerts
+      - alert: CacheMemoryUsageHigh
+        expr: cache_memory_usage_bytes{cache_layer="local"} > 500000000  # 500MB
+        for: 5m
+        labels:
+          severity: warning
+          component: cache
+          service: advanced-cache-service
+        annotations:
+          summary: "Cache memory usage is high"
+          description: "Local cache memory usage is {{ $value }} bytes for service {{ $labels.service }}"
+          runbook_url: "https://docs.mukulah.com/runbooks/cache-memory-high"
+
+      - alert: RedisMemoryUsageHigh
+        expr: cache_memory_usage_bytes{cache_layer="redis"} > 2000000000  # 2GB
+        for: 5m
+        labels:
+          severity: warning
+          component: cache
+          service: advanced-cache-service
+        annotations:
+          summary: "Redis memory usage is high"
+          description: "Redis memory usage is {{ $value }} bytes for service {{ $labels.service }}"
+          runbook_url: "https://docs.mukulah.com/runbooks/redis-memory-high"
+
+  - name: redis-cluster.rules
+    rules:
+      # Redis Cluster Health Alerts
+      - alert: RedisClusterNodesDown
+        expr: redis_cluster_nodes_total < 6
+        for: 2m
+        labels:
+          severity: critical
+          component: redis-cluster
+          service: advanced-cache-service
+        annotations:
+          summary: "Redis cluster nodes are down"
+          description: "Only {{ $value }} Redis cluster nodes are available, expected 6"
+          runbook_url: "https://docs.mukulah.com/runbooks/redis-cluster-nodes-down"
+
+      - alert: RedisClusterSlotsNotOk
+        expr: redis_cluster_slots_ok < 16384
+        for: 2m
+        labels:
+          severity: critical
+          component: redis-cluster
+          service: advanced-cache-service
+        annotations:
+          summary: "Redis cluster slots are not OK"
+          description: "Only {{ $value }} Redis cluster slots are OK, expected 16384"
+          runbook_url: "https://docs.mukulah.com/runbooks/redis-cluster-slots-not-ok"
+
+      - alert: RedisClusterSlotsNotAssigned
+        expr: redis_cluster_slots_assigned < 16384
+        for: 2m
+        labels:
+          severity: critical
+          component: redis-cluster
+          service: advanced-cache-service
+        annotations:
+          summary: "Redis cluster slots are not fully assigned"
+          description: "Only {{ $value }} Redis cluster slots are assigned, expected 16384"
+          runbook_url: "https://docs.mukulah.com/runbooks/redis-cluster-slots-not-assigned"
+
+  - name: cache-performance.rules
+    rules:
+      # Performance Recording Rules
+      - record: cache:hit_rate_5m
+        expr: rate(cache_hits_total[5m]) / (rate(cache_hits_total[5m]) + rate(cache_misses_total[5m]))
+        labels:
+          job: cache-metrics
+
+      - record: cache:operations_rate_5m
+        expr: rate(cache_hits_total[5m]) + rate(cache_misses_total[5m]) + rate(cache_sets_total[5m]) + rate(cache_deletes_total[5m])
+        labels:
+          job: cache-metrics
+
+      - record: cache:error_rate_5m
+        expr: rate(cache_errors_total[5m])
+        labels:
+          job: cache-metrics
+
+      - record: cache:response_time_p95_5m
+        expr: histogram_quantile(0.95, rate(cache_response_time_seconds_bucket[5m]))
+        labels:
+          job: cache-metrics
+
+      - record: cache:response_time_p99_5m
+        expr: histogram_quantile(0.99, rate(cache_response_time_seconds_bucket[5m]))
+        labels:
+          job: cache-metrics
+
+  - name: cache-sla.rules
+    rules:
+      # SLA Recording Rules (99.9% availability target)
+      - record: cache:availability_5m
+        expr: (1 - (rate(cache_errors_total[5m]) / (rate(cache_hits_total[5m]) + rate(cache_misses_total[5m]) + rate(cache_sets_total[5m])))) * 100
+        labels:
+          job: cache-metrics
+
+      - record: cache:sla_target
+        expr: 99.9
+        labels:
+          job: cache-metrics
+
+      # SLA Violation Alert
+      - alert: CacheSLAViolation
+        expr: cache:availability_5m < 99.9
+        for: 5m
+        labels:
+          severity: critical
+          component: cache
+          service: advanced-cache-service
+          sla: availability
+        annotations:
+          summary: "Cache SLA violation - availability below 99.9%"
+          description: "Cache availability is {{ $value | humanizePercentage }} for service {{ $labels.service }}, below SLA target of 99.9%"
+          runbook_url: "https://docs.mukulah.com/runbooks/cache-sla-violation"

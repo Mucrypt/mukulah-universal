@@ -1,0 +1,107 @@
+# Blob Storage Configuration for Mukulah Universal Platform
+# Multi-provider storage architecture with CDN integration
+# Version: 1.0
+
+# Docker Compose for Storage Services
+version: '3.8'
+
+services:
+  # MinIO (S3-compatible storage for development/testing)
+  minio:
+    image: minio/minio:latest
+    container_name: mukulah-minio
+    ports:
+      - "9000:9000"  # API
+      - "9001:9001"  # Console
+    environment:
+      MINIO_ROOT_USER: mukulah_admin
+      MINIO_ROOT_PASSWORD: mukulah_storage_2025
+      MINIO_BROWSER_REDIRECT_URL: http://localhost:9001
+    volumes:
+      - minio-data:/data
+    command: server /data --console-address ":9001"
+    networks:
+      - storage-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # MinIO Client for setup
+  mc:
+    image: minio/mc:latest
+    container_name: mukulah-mc
+    depends_on:
+      - minio
+    networks:
+      - storage-net
+    entrypoint: >
+      /bin/sh -c "
+      sleep 5;
+      /usr/bin/mc alias set mukulah http://minio:9000 mukulah_admin mukulah_storage_2025;
+      /usr/bin/mc mb mukulah/products --ignore-existing;
+      /usr/bin/mc mb mukulah/users --ignore-existing;
+      /usr/bin/mc mb mukulah/media --ignore-existing;
+      /usr/bin/mc mb mukulah/backups --ignore-existing;
+      /usr/bin/mc policy set public mukulah/products;
+      /usr/bin/mc policy set private mukulah/users;
+      /usr/bin/mc policy set public mukulah/media;
+      exit 0;
+      "
+
+  # Image Processing Service
+  image-processor:
+    build:
+      context: ./image-processor
+      dockerfile: Dockerfile
+    container_name: mukulah-image-processor
+    ports:
+      - "3100:3100"
+    environment:
+      - NODE_ENV=production
+      - MINIO_ENDPOINT=minio:9000
+      - MINIO_ACCESS_KEY=mukulah_admin
+      - MINIO_SECRET_KEY=mukulah_storage_2025
+      - REDIS_URL=redis://redis-cluster:6379
+    depends_on:
+      - minio
+    networks:
+      - storage-net
+    volumes:
+      - ./temp:/tmp/processing
+    restart: unless-stopped
+
+  # File Upload Service
+  upload-service:
+    build:
+      context: ./upload-service
+      dockerfile: Dockerfile
+    container_name: mukulah-upload-service
+    ports:
+      - "3200:3200"
+    environment:
+      - NODE_ENV=production
+      - MINIO_ENDPOINT=minio:9000
+      - MINIO_ACCESS_KEY=mukulah_admin
+      - MINIO_SECRET_KEY=mukulah_storage_2025
+      - MAX_FILE_SIZE=50MB
+      - ALLOWED_TYPES=image/jpeg,image/png,image/webp,image/gif,video/mp4,application/pdf
+    depends_on:
+      - minio
+      - image-processor
+    networks:
+      - storage-net
+    restart: unless-stopped
+
+volumes:
+  minio-data:
+    driver: local
+
+networks:
+  storage-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.21.0.0/16

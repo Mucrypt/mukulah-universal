@@ -1,0 +1,159 @@
+# Prometheus Configuration for Kong API Gateway
+# Mukulah Universal Platform Monitoring
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    platform: 'mukulah-universal'
+    environment: 'production'
+
+# Rule files
+rule_files:
+  - "alert_rules.yml"
+
+# Alerting configuration
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+          - alertmanager:9093
+
+# Scrape configurations
+scrape_configs:
+  # Kong Gateway Metrics
+  - job_name: 'kong-gateway'
+    static_configs:
+      - targets: ['kong-gateway:8001']
+    metrics_path: '/metrics'
+    scrape_interval: 10s
+    scrape_timeout: 5s
+
+  # Kong Proxy Metrics (via Prometheus plugin)
+  - job_name: 'kong-proxy'
+    static_configs:
+      - targets: ['kong-gateway:8000']
+    metrics_path: '/metrics'
+    scrape_interval: 10s
+
+  # Redis Metrics
+  - job_name: 'redis'
+    static_configs:
+      - targets: ['redis-cluster:6379']
+    metrics_path: '/metrics'
+    scrape_interval: 15s
+
+  # PostgreSQL Metrics
+  - job_name: 'postgres'
+    static_configs:
+      - targets: ['kong-database:5432']
+    scrape_interval: 30s
+
+  # ======================
+  # MICROSERVICES METRICS
+  # ======================
+
+  # Core Services
+  - job_name: 'user-service'
+    static_configs:
+      - targets: ['user-service:3001']
+    metrics_path: '/metrics'
+    scrape_interval: 15s
+
+  - job_name: 'notification-service'
+    static_configs:
+      - targets: ['notification-service:3005']
+    metrics_path: '/metrics'
+    scrape_interval: 15s
+
+  # E-Commerce Services
+  - job_name: 'product-service'
+    static_configs:
+      - targets: ['product-service:3002']
+    metrics_path: '/metrics'
+    scrape_interval: 15s
+
+  - job_name: 'order-service'
+    static_configs:
+      - targets: ['order-service:3003']
+    metrics_path: '/metrics'
+    scrape_interval: 15s
+
+  - job_name: 'payment-service'
+    static_configs:
+      - targets: ['payment-service:3004']
+    metrics_path: '/metrics'
+    scrape_interval: 10s
+
+  # Universal Platform Services
+  - job_name: 'travel-service'
+    static_configs:
+      - targets: ['travel-service:3006']
+    metrics_path: '/metrics'
+    scrape_interval: 15s
+
+  - job_name: 'crypto-service'
+    static_configs:
+      - targets: ['crypto-service:3007']
+    metrics_path: '/metrics'
+    scrape_interval: 10s
+
+  - job_name: 'real-estate-service'
+    static_configs:
+      - targets: ['real-estate-service:3008']
+    metrics_path: '/metrics'
+    scrape_interval: 15s
+
+  - job_name: 'services-service'
+    static_configs:
+      - targets: ['services-service:3009']
+    metrics_path: '/metrics'
+    scrape_interval: 15s
+
+  - job_name: 'social-service'
+    static_configs:
+      - targets: ['social-service:3010']
+    metrics_path: '/metrics'
+    scrape_interval: 10s
+
+  - job_name: 'jobs-service'
+    static_configs:
+      - targets: ['jobs-service:3011']
+    metrics_path: '/metrics'
+    scrape_interval: 15s
+
+  - job_name: 'sports-service'
+    static_configs:
+      - targets: ['sports-service:3012']
+    metrics_path: '/metrics'
+    scrape_interval: 10s
+
+  - job_name: 'media-service'
+    static_configs:
+      - targets: ['media-service:3013']
+    metrics_path: '/metrics'
+    scrape_interval: 15s
+
+  - job_name: 'search-service'
+    static_configs:
+      - targets: ['search-service:3014']
+    metrics_path: '/metrics'
+    scrape_interval: 15s
+
+  - job_name: 'analytics-service'
+    static_configs:
+      - targets: ['analytics-service:3015']
+    metrics_path: '/metrics'
+    scrape_interval: 20s
+
+  # System Metrics
+  - job_name: 'node-exporter'
+    static_configs:
+      - targets: ['node-exporter:9100']
+    scrape_interval: 15s
+
+  # Container Metrics
+  - job_name: 'cadvisor'
+    static_configs:
+      - targets: ['cadvisor:8080']
+    scrape_interval: 15s

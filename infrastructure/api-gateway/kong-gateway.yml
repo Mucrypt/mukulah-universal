@@ -1,0 +1,652 @@
+# Kong API Gateway Configuration for Mukulah Universal Platform
+# Complete ecosystem covering all platform modules
+# Version: 2.0
+# Updated: November 25, 2025
+
+_format_version: "3.0"
+
+services:
+  # ======================
+  # CORE SERVICES
+  # ======================
+  
+  # User Service (Authentication & User Management)
+  - name: user-service
+    url: http://user-service:3001
+    retries: 3
+    connect_timeout: 5000
+    write_timeout: 60000
+    read_timeout: 60000
+    routes:
+      - name: user-api
+        paths: ["/api/v1/users", "/api/v1/auth"]
+        methods: ["GET", "POST", "PUT", "DELETE", "PATCH"]
+        strip_path: false
+      - name: user-profiles-api
+        paths: ["/api/v1/profiles"]
+        methods: ["GET", "POST", "PUT", "PATCH"]
+        strip_path: false
+        
+  # Notification Service (Universal Notifications)
+  - name: notification-service
+    url: http://notification-service:3005
+    retries: 3
+    routes:
+      - name: notification-api
+        paths: ["/api/v1/notifications"]
+        methods: ["GET", "POST", "PUT", "DELETE"]
+        strip_path: false
+
+  # ======================
+  # E-COMMERCE (SHOP) MODULE
+  # ======================
+  
+  # Product Service
+  - name: product-service
+    url: http://product-service:3002
+    retries: 3
+    routes:
+      - name: product-api
+        paths: ["/api/v1/products", "/api/v1/categories"]
+        methods: ["GET", "POST", "PUT", "DELETE", "PATCH"]
+        strip_path: false
+      - name: product-search-api
+        paths: ["/api/v1/search/products"]
+        methods: ["GET", "POST"]
+        strip_path: false
+        
+  # Order Service
+  - name: order-service
+    url: http://order-service:3003
+    retries: 3
+    routes:
+      - name: order-api
+        paths: ["/api/v1/orders", "/api/v1/cart"]
+        methods: ["GET", "POST", "PUT", "DELETE", "PATCH"]
+        strip_path: false
+      - name: checkout-api
+        paths: ["/api/v1/checkout"]
+        methods: ["POST", "GET"]
+        strip_path: false
+        
+  # Payment Service
+  - name: payment-service
+    url: http://payment-service:3004
+    retries: 3
+    routes:
+      - name: payment-api
+        paths: ["/api/v1/payments"]
+        methods: ["POST", "GET", "PUT"]
+        strip_path: false
+      - name: payment-webhooks-api
+        paths: ["/api/v1/webhooks/payments"]
+        methods: ["POST"]
+        strip_path: false
+
+  # ======================
+  # TRAVEL MODULE
+  # ======================
+  
+  # Travel Service
+  - name: travel-service
+    url: http://travel-service:3006
+    retries: 3
+    connect_timeout: 10000
+    routes:
+      - name: travel-destinations-api
+        paths: ["/api/v1/travel/destinations"]
+        methods: ["GET", "POST", "PUT", "DELETE"]
+        strip_path: false
+      - name: travel-bookings-api
+        paths: ["/api/v1/travel/bookings"]
+        methods: ["GET", "POST", "PUT", "DELETE"]
+        strip_path: false
+      - name: travel-search-api
+        paths: ["/api/v1/search/travel"]
+        methods: ["GET", "POST"]
+        strip_path: false
+
+  # ======================
+  # CRYPTO HUB MODULE
+  # ======================
+  
+  # Crypto Service
+  - name: crypto-service
+    url: http://crypto-service:3007
+    retries: 3
+    connect_timeout: 10000
+    routes:
+      - name: crypto-portfolio-api
+        paths: ["/api/v1/crypto/portfolios"]
+        methods: ["GET", "POST", "PUT", "DELETE"]
+        strip_path: false
+      - name: crypto-trades-api
+        paths: ["/api/v1/crypto/trades"]
+        methods: ["GET", "POST", "PUT"]
+        strip_path: false
+      - name: crypto-market-api
+        paths: ["/api/v1/crypto/market"]
+        methods: ["GET"]
+        strip_path: false
+      - name: crypto-watchlist-api
+        paths: ["/api/v1/crypto/watchlist"]
+        methods: ["GET", "POST", "DELETE"]
+        strip_path: false
+
+  # ======================
+  # REAL ESTATE MODULE
+  # ======================
+  
+  # Real Estate Service
+  - name: real-estate-service
+    url: http://real-estate-service:3008
+    retries: 3
+    routes:
+      - name: real-estate-properties-api
+        paths: ["/api/v1/real-estate/properties"]
+        methods: ["GET", "POST", "PUT", "DELETE"]
+        strip_path: false
+      - name: real-estate-listings-api
+        paths: ["/api/v1/real-estate/listings"]
+        methods: ["GET", "POST", "PUT", "DELETE"]
+        strip_path: false
+      - name: real-estate-search-api
+        paths: ["/api/v1/search/real-estate"]
+        methods: ["GET", "POST"]
+        strip_path: false
+
+  # ======================
+  # SERVICES MODULE
+  # ======================
+  
+  # Services Marketplace
+  - name: services-service
+    url: http://services-service:3009
+    retries: 3
+    routes:
+      - name: services-listings-api
+        paths: ["/api/v1/services/listings"]
+        methods: ["GET", "POST", "PUT", "DELETE"]
+        strip_path: false
+      - name: services-bookings-api
+        paths: ["/api/v1/services/bookings"]
+        methods: ["GET", "POST", "PUT", "DELETE"]
+        strip_path: false
+      - name: services-providers-api
+        paths: ["/api/v1/services/providers"]
+        methods: ["GET", "POST", "PUT"]
+        strip_path: false
+
+  # ======================
+  # SOCIAL NETWORK MODULE
+  # ======================
+  
+  # Social Service
+  - name: social-service
+    url: http://social-service:3010
+    retries: 3
+    routes:
+      - name: social-posts-api
+        paths: ["/api/v1/social/posts"]
+        methods: ["GET", "POST", "PUT", "DELETE"]
+        strip_path: false
+      - name: social-messages-api
+        paths: ["/api/v1/social/messages"]
+        methods: ["GET", "POST", "PUT", "DELETE"]
+        strip_path: false
+      - name: social-connections-api
+        paths: ["/api/v1/social/connections"]
+        methods: ["GET", "POST", "DELETE"]
+        strip_path: false
+      - name: social-feed-api
+        paths: ["/api/v1/social/feed"]
+        methods: ["GET"]
+        strip_path: false
+
+  # ======================
+  # JOBS MODULE
+  # ======================
+  
+  # Jobs Service
+  - name: jobs-service
+    url: http://jobs-service:3011
+    retries: 3
+    routes:
+      - name: jobs-postings-api
+        paths: ["/api/v1/jobs/postings"]
+        methods: ["GET", "POST", "PUT", "DELETE"]
+        strip_path: false
+      - name: jobs-applications-api
+        paths: ["/api/v1/jobs/applications"]
+        methods: ["GET", "POST", "PUT"]
+        strip_path: false
+      - name: jobs-search-api
+        paths: ["/api/v1/search/jobs"]
+        methods: ["GET", "POST"]
+        strip_path: false
+
+  # ======================
+  # SPORTS LIVE MODULE
+  # ======================
+  
+  # Sports Service
+  - name: sports-service
+    url: http://sports-service:3012
+    retries: 3
+    connect_timeout: 5000
+    routes:
+      - name: sports-live-api
+        paths: ["/api/v1/sports/live"]
+        methods: ["GET"]
+        strip_path: false
+      - name: sports-betting-api
+        paths: ["/api/v1/sports/betting"]
+        methods: ["GET", "POST", "PUT"]
+        strip_path: false
+      - name: sports-predictions-api
+        paths: ["/api/v1/sports/predictions"]
+        methods: ["GET", "POST", "PUT"]
+        strip_path: false
+
+  # ======================
+  # MEDIA MODULE
+  # ======================
+  
+  # Media Service  
+  - name: media-service
+    url: http://media-service:3013
+    retries: 3
+    connect_timeout: 15000
+    write_timeout: 120000
+    routes:
+      - name: media-content-api
+        paths: ["/api/v1/media/content"]
+        methods: ["GET", "POST", "PUT", "DELETE"]
+        strip_path: false
+      - name: media-streaming-api
+        paths: ["/api/v1/media/stream"]
+        methods: ["GET", "POST"]
+        strip_path: false
+      - name: media-upload-api
+        paths: ["/api/v1/media/upload"]
+        methods: ["POST"]
+        strip_path: false
+
+  # ======================
+  # SEARCH & ANALYTICS
+  # ======================
+  
+  # Search Service (Universal Search)
+  - name: search-service
+    url: http://search-service:3014
+    retries: 3
+    routes:
+      - name: universal-search-api
+        paths: ["/api/v1/search"]
+        methods: ["GET", "POST"]
+        strip_path: false
+      - name: search-suggestions-api
+        paths: ["/api/v1/search/suggestions"]
+        methods: ["GET"]
+        strip_path: false
+        
+  # Analytics Service
+  - name: analytics-service
+    url: http://analytics-service:3015
+    retries: 3
+    routes:
+      - name: analytics-api
+        paths: ["/api/v1/analytics"]
+        methods: ["GET", "POST"]
+        strip_path: false
+      - name: analytics-dashboard-api
+        paths: ["/api/v1/dashboard"]
+        methods: ["GET"]
+        strip_path: false
+
+# ======================
+# GLOBAL PLUGINS
+# ======================
+
+plugins:
+  # CORS Plugin (Universal Platform Support)
+  - name: cors
+    config:
+      origins: 
+        - "https://mukulah.com"
+        - "https://admin.mukulah.com"
+        - "https://api.mukulah.com"
+        - "https://app.mukulah.com"
+        - "http://localhost:3000"    # Web app dev
+        - "http://localhost:8081"    # React Native dev
+        - "http://localhost:19006"   # Expo dev
+        - "mukulah://*"              # React Native deep links
+        - "exp://192.168.*:19000"    # Expo LAN
+      methods: 
+        - "GET"
+        - "POST" 
+        - "PUT"
+        - "DELETE"
+        - "PATCH"
+        - "OPTIONS"
+        - "HEAD"
+      headers:
+        - "Accept"
+        - "Accept-Version"
+        - "Content-Length"
+        - "Content-MD5"
+        - "Content-Type"
+        - "Date"
+        - "Authorization"
+        - "X-Auth-Token"
+        - "X-API-Key"
+        - "X-Requested-With"
+        - "X-Platform-Type"
+        - "X-App-Version"
+      exposed_headers:
+        - "X-Auth-Token"
+        - "X-Rate-Limit-Remaining"
+        - "X-Response-Time"
+      credentials: true
+      max_age: 3600
+      
+  # Rate Limiting Plugin (Tiered Limits)
+  - name: rate-limiting
+    config:
+      minute: 2000      # Increased for universal platform
+      hour: 50000
+      day: 500000
+      policy: "redis"
+      redis_host: "redis-cluster"
+      redis_port: 6379
+      redis_database: 0
+      fault_tolerant: true
+      hide_client_headers: false
+      
+  # Request Size Limiting (Module-specific)
+  - name: request-size-limiting
+    config:
+      allowed_payload_size: 50  # 50MB for media uploads
+      
+  # Response Transformer (Security Headers)
+  - name: response-transformer
+    config:
+      add:
+        headers:
+          - "X-Frame-Options:DENY"
+          - "X-Content-Type-Options:nosniff"
+          - "X-XSS-Protection:1; mode=block"
+          - "Strict-Transport-Security:max-age=31536000; includeSubDomains"
+          - "Content-Security-Policy:default-src 'self'; img-src 'self' data: https:; script-src 'self' 'unsafe-inline'"
+          - "X-Platform:Mukulah-Universal"
+          - "Cache-Control:no-cache, no-store, must-revalidate"
+          
+  # Request Logging (Comprehensive)
+  - name: file-log
+    config:
+      path: "/var/log/kong/access.log"
+      
+  # Prometheus Metrics (Universal Platform)
+  - name: prometheus
+    config:
+      per_consumer: true
+      status_code_metrics: true
+      latency_metrics: true
+      bandwidth_metrics: true
+      upstream_health_metrics: true
+      
+  # Request Transformer (Add Platform Headers)
+  - name: request-transformer
+    config:
+      add:
+        headers:
+          - "X-Forwarded-Host:$(host)"
+          - "X-Request-ID:$(request_id)"
+          - "X-Gateway:Kong-Universal"
+          
+  # Bot Detection Plugin
+  - name: bot-detection
+    config:
+      allow:
+        - "GoogleBot"
+        - "BingBot"
+        - "facebookexternalhit"
+      deny:
+        - "BadBot"
+        - "Scraper"
+
+# ======================
+# CONSUMERS (CLIENT APPLICATIONS)
+# ======================
+
+consumers:
+  # Mobile App (React Native)
+  - username: mobile-app
+    custom_id: "mobile-app-client"
+    tags: ["mobile", "react-native"]
+    
+  # Web App (Next.js)
+  - username: web-app
+    custom_id: "web-app-client"
+    tags: ["web", "nextjs"]
+    
+  # Admin Dashboard
+  - username: admin-app
+    custom_id: "admin-app-client"
+    tags: ["admin", "dashboard"]
+    
+  # Third-party Integrations
+  - username: api-partners
+    custom_id: "api-partners-client"
+    tags: ["external", "partners"]
+
+# ======================
+# JWT AUTHENTICATION
+# ======================
+
+jwt_secrets:
+  - consumer: mobile-app
+    key: "mobile-app-key"
+    algorithm: "RS256"
+    rsa_public_key: |
+      -----BEGIN PUBLIC KEY-----
+      # Mobile app RSA public key
+      # Generate with: openssl rsa -in private.pem -pubout -out public.pem
+      -----END PUBLIC KEY-----
+      
+  - consumer: web-app
+    key: "web-app-key" 
+    algorithm: "RS256"
+    rsa_public_key: |
+      -----BEGIN PUBLIC KEY-----
+      # Web app RSA public key
+      -----END PUBLIC KEY-----
+      
+  - consumer: admin-app
+    key: "admin-app-key"
+    algorithm: "RS256"
+    rsa_public_key: |
+      -----BEGIN PUBLIC KEY-----
+      # Admin app RSA public key
+      -----END PUBLIC KEY-----
+
+# ======================
+# SERVICE-SPECIFIC RATE LIMITS
+# ======================
+
+# Core Services
+- service: user-service
+  plugins:
+    - name: rate-limiting
+      config:
+        minute: 200
+        hour: 5000
+        day: 50000
+        policy: "redis"
+        redis_host: "redis-cluster"
+        
+- service: notification-service
+  plugins:
+    - name: rate-limiting
+      config:
+        minute: 100
+        hour: 2000
+        day: 20000
+
+# E-Commerce Module
+- service: product-service
+  plugins:
+    - name: rate-limiting
+      config:
+        minute: 1000    # High volume for product browsing
+        hour: 20000
+        day: 200000
+        
+- service: order-service
+  plugins:
+    - name: rate-limiting
+      config:
+        minute: 100
+        hour: 2000
+        day: 20000
+        
+- service: payment-service
+  plugins:
+    - name: rate-limiting
+      config:
+        minute: 20      # Strict limits for payments  
+        hour: 200
+        day: 2000
+    - name: ip-restriction
+      config:
+        allow: ["0.0.0.0/0"]  # Configure with your allowed IPs
+
+# Travel Module
+- service: travel-service
+  plugins:
+    - name: rate-limiting
+      config:
+        minute: 300
+        hour: 5000
+        day: 50000
+
+# Crypto Hub Module  
+- service: crypto-service
+  plugins:
+    - name: rate-limiting
+      config:
+        minute: 500     # High frequency for market data
+        hour: 10000
+        day: 100000
+
+# Real Estate Module
+- service: real-estate-service  
+  plugins:
+    - name: rate-limiting
+      config:
+        minute: 200
+        hour: 3000
+        day: 30000
+
+# Services Module
+- service: services-service
+  plugins:
+    - name: rate-limiting
+      config:
+        minute: 150
+        hour: 2500
+        day: 25000
+
+# Social Network Module
+- service: social-service
+  plugins:
+    - name: rate-limiting
+      config:
+        minute: 800     # High volume for social interactions
+        hour: 15000
+        day: 150000
+
+# Jobs Module
+- service: jobs-service
+  plugins:
+    - name: rate-limiting
+      config:
+        minute: 100
+        hour: 1500
+        day: 15000
+
+# Sports Live Module
+- service: sports-service
+  plugins:
+    - name: rate-limiting  
+      config:
+        minute: 1000    # High frequency for live data
+        hour: 20000
+        day: 200000
+
+# Media Module
+- service: media-service
+  plugins:
+    - name: rate-limiting
+      config:
+        minute: 50      # Lower limits due to file size
+        hour: 1000
+        day: 10000
+    - name: request-size-limiting
+      config:
+        allowed_payload_size: 100  # 100MB for media uploads
+
+# Search & Analytics
+- service: search-service
+  plugins:
+    - name: rate-limiting
+      config:
+        minute: 500
+        hour: 8000  
+        day: 80000
+        
+- service: analytics-service
+  plugins:
+    - name: rate-limiting
+      config:
+        minute: 100
+        hour: 1500
+        day: 15000
+
+# ======================
+# AUTHENTICATION ROUTES
+# ======================
+
+# Public routes (no authentication required)
+public_routes:
+  - "/api/v1/products"          # Product catalog browsing
+  - "/api/v1/search"            # Public search
+  - "/api/v1/categories"        # Product categories
+  - "/api/v1/travel/destinations" # Travel destinations
+  - "/api/v1/real-estate/properties" # Property listings
+  - "/api/v1/jobs/postings"     # Job listings
+  - "/api/v1/services/listings" # Service listings
+  - "/api/v1/sports/live"       # Live sports data
+  - "/api/v1/auth/login"        # Authentication
+  - "/api/v1/auth/register"     # User registration
+  - "/api/v1/auth/forgot-password" # Password reset
+
+# Protected routes (authentication required)
+protected_routes:
+  - "/api/v1/users/profile"     # User profiles
+  - "/api/v1/orders"            # Order management
+  - "/api/v1/cart"              # Shopping cart
+  - "/api/v1/payments"          # Payment processing
+  - "/api/v1/crypto/portfolios" # Crypto portfolios
+  - "/api/v1/social/posts"      # Social posts
+  - "/api/v1/social/messages"   # Messages
+  - "/api/v1/jobs/applications" # Job applications
+  - "/api/v1/travel/bookings"   # Travel bookings
+  - "/api/v1/services/bookings" # Service bookings
+  - "/api/v1/notifications"     # Notifications
+
+# Admin routes (admin authentication required)
+admin_routes:
+  - "/api/v1/dashboard"         # Analytics dashboard
+  - "/api/v1/admin"             # Admin functions
+  - "/api/v1/analytics"         # Analytics data

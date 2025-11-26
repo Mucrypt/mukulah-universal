@@ -1,0 +1,207 @@
+# AlertManager Configuration for Mukulah Universal Platform
+# Handles alert routing, grouping, and notifications
+# Version: 1.0
+
+global:
+  # SMTP configuration for email alerts
+  smtp_smarthost: 'localhost:587'
+  smtp_from: 'alerts@mukulah.com'
+  smtp_auth_username: 'alerts@mukulah.com'
+  smtp_auth_password: 'your_smtp_password'
+
+# Grouping and routing configuration
+route:
+  group_by: ['alertname', 'service', 'component']
+  group_wait: 10s
+  group_interval: 10s
+  repeat_interval: 1h
+  receiver: 'web.hook'
+  
+  routes:
+    # Critical cache alerts - immediate notification
+    - match:
+        component: cache
+        severity: critical
+      receiver: 'cache-critical'
+      group_wait: 5s
+      repeat_interval: 15m
+    
+    # Warning cache alerts - standard notification
+    - match:
+        component: cache
+        severity: warning
+      receiver: 'cache-warning'
+      group_wait: 30s
+      repeat_interval: 1h
+    
+    # Redis cluster alerts - immediate notification
+    - match:
+        component: redis-cluster
+      receiver: 'redis-cluster-alerts'
+      group_wait: 5s
+      repeat_interval: 15m
+    
+    # SLA violation alerts - escalation
+    - match:
+        sla: availability
+      receiver: 'sla-violation'
+      group_wait: 0s
+      repeat_interval: 30m
+
+# Inhibition rules - prevent spam
+inhibit_rules:
+  - source_match:
+      severity: 'critical'
+    target_match:
+      severity: 'warning'
+    equal: ['alertname', 'service', 'component']
+
+# Notification receivers
+receivers:
+  - name: 'web.hook'
+    webhook_configs:
+    - url: 'http://localhost:5001/webhook'
+
+  # Critical cache alerts
+  - name: 'cache-critical'
+    email_configs:
+    - to: 'devops@mukulah.com,oncall@mukulah.com'
+      subject: '🚨 CRITICAL: Cache Service Alert - {{ .GroupLabels.alertname }}'
+      body: |
+        Critical cache service alert has been triggered.
+        
+        Alert: {{ .GroupLabels.alertname }}
+        Service: {{ .GroupLabels.service }}
+        Severity: {{ .CommonLabels.severity }}
+        
+        {{ range .Alerts }}
+        Summary: {{ .Annotations.summary }}
+        Description: {{ .Annotations.description }}
+        Runbook: {{ .Annotations.runbook_url }}
+        Started: {{ .StartsAt }}
+        {{ end }}
+        
+        Please investigate immediately.
+    
+    slack_configs:
+    - api_url: 'YOUR_SLACK_WEBHOOK_URL'
+      channel: '#alerts-critical'
+      title: '🚨 Critical Cache Alert'
+      text: |
+        *Alert:* {{ .GroupLabels.alertname }}
+        *Service:* {{ .GroupLabels.service }}
+        *Severity:* {{ .CommonLabels.severity }}
+        {{ range .Alerts }}
+        *Summary:* {{ .Annotations.summary }}
+        *Description:* {{ .Annotations.description }}
+        {{ end }}
+
+  # Warning cache alerts
+  - name: 'cache-warning'
+    email_configs:
+    - to: 'devops@mukulah.com'
+      subject: '⚠️  WARNING: Cache Service Alert - {{ .GroupLabels.alertname }}'
+      body: |
+        Cache service warning alert has been triggered.
+        
+        Alert: {{ .GroupLabels.alertname }}
+        Service: {{ .GroupLabels.service }}
+        Severity: {{ .CommonLabels.severity }}
+        
+        {{ range .Alerts }}
+        Summary: {{ .Annotations.summary }}
+        Description: {{ .Annotations.description }}
+        Runbook: {{ .Annotations.runbook_url }}
+        Started: {{ .StartsAt }}
+        {{ end }}
+    
+    slack_configs:
+    - api_url: 'YOUR_SLACK_WEBHOOK_URL'
+      channel: '#alerts-warning'
+      title: '⚠️ Cache Service Warning'
+      text: |
+        *Alert:* {{ .GroupLabels.alertname }}
+        *Service:* {{ .GroupLabels.service }}
+        {{ range .Alerts }}
+        *Summary:* {{ .Annotations.summary }}
+        {{ end }}
+
+  # Redis cluster alerts
+  - name: 'redis-cluster-alerts'
+    email_configs:
+    - to: 'devops@mukulah.com,oncall@mukulah.com'
+      subject: '🔴 URGENT: Redis Cluster Alert - {{ .GroupLabels.alertname }}'
+      body: |
+        Redis cluster alert has been triggered.
+        
+        Alert: {{ .GroupLabels.alertname }}
+        Component: {{ .GroupLabels.component }}
+        Severity: {{ .CommonLabels.severity }}
+        
+        {{ range .Alerts }}
+        Summary: {{ .Annotations.summary }}
+        Description: {{ .Annotations.description }}
+        Runbook: {{ .Annotations.runbook_url }}
+        Started: {{ .StartsAt }}
+        {{ end }}
+        
+        Redis cluster health may be compromised.
+    
+    slack_configs:
+    - api_url: 'YOUR_SLACK_WEBHOOK_URL'
+      channel: '#alerts-infrastructure'
+      title: '🔴 Redis Cluster Alert'
+      text: |
+        *Alert:* {{ .GroupLabels.alertname }}
+        *Component:* {{ .GroupLabels.component }}
+        {{ range .Alerts }}
+        *Summary:* {{ .Annotations.summary }}
+        *Description:* {{ .Annotations.description }}
+        {{ end }}
+
+  # SLA violation alerts
+  - name: 'sla-violation'
+    email_configs:
+    - to: 'management@mukulah.com,devops@mukulah.com,oncall@mukulah.com'
+      subject: '📊 SLA VIOLATION: {{ .GroupLabels.alertname }}'
+      body: |
+        SLA violation has been detected.
+        
+        Alert: {{ .GroupLabels.alertname }}
+        Service: {{ .GroupLabels.service }}
+        SLA Type: {{ .GroupLabels.sla }}
+        
+        {{ range .Alerts }}
+        Summary: {{ .Annotations.summary }}
+        Description: {{ .Annotations.description }}
+        Runbook: {{ .Annotations.runbook_url }}
+        Started: {{ .StartsAt }}
+        {{ end }}
+        
+        Immediate attention required to restore SLA compliance.
+    
+    slack_configs:
+    - api_url: 'YOUR_SLACK_WEBHOOK_URL'
+      channel: '#alerts-sla'
+      title: '📊 SLA Violation Alert'
+      text: |
+        *Alert:* {{ .GroupLabels.alertname }}
+        *Service:* {{ .GroupLabels.service }}
+        *SLA Type:* {{ .GroupLabels.sla }}
+        {{ range .Alerts }}
+        *Summary:* {{ .Annotations.summary }}
+        {{ end }}
+
+  # PagerDuty integration for critical alerts
+  - name: 'pagerduty-critical'
+    pagerduty_configs:
+    - routing_key: 'YOUR_PAGERDUTY_INTEGRATION_KEY'
+      description: '{{ .GroupLabels.alertname }} - {{ .GroupLabels.service }}'
+      details:
+        firing: '{{ .Alerts.Firing | len }}'
+        resolved: '{{ .Alerts.Resolved | len }}'
+        summary: '{{ range .Alerts }}{{ .Annotations.summary }}{{ end }}'
+
+# Templates for custom notification formatting
+templates:
+  - '/etc/alertmanager/templates/*.tmpl'

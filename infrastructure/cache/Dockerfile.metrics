@@ -1,0 +1,46 @@
+# Cache Metrics Exporter Dockerfile
+# Builds a containerized metrics exporter for the Advanced Cache Service
+# Version: 1.0
+
+FROM node:18-alpine
+
+# Set working directory
+WORKDIR /app
+
+# Install system dependencies
+RUN apk add --no-cache curl
+
+# Copy package files
+COPY package*.json ./
+COPY tsconfig.json ./
+
+# Install all dependencies (including devDependencies for TypeScript compilation)
+RUN npm ci
+
+# Copy source code
+COPY advanced-cache-service.ts ./
+COPY cache-metrics-exporter.ts ./
+
+# Compile TypeScript
+RUN npx tsc
+
+# Remove devDependencies to reduce image size
+RUN npm prune --omit=dev
+
+# Create non-root user
+RUN addgroup -g 1001 -S cache && \
+    adduser -S cache -u 1001
+
+# Change ownership
+RUN chown -R cache:cache /app
+USER cache
+
+# Expose metrics port
+EXPOSE 9122
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+  CMD curl -f http://localhost:9122/health || exit 1
+
+# Start the metrics exporter
+CMD ["node", "dist/cache-metrics-exporter.js"]

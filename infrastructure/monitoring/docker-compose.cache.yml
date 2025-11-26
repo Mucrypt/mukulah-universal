@@ -1,0 +1,97 @@
+# Cache Monitoring Docker Compose Override
+# Extends the main monitoring stack with cache-specific services
+# Version: 1.0
+
+version: '3.8'
+
+services:
+  # Cache Metrics Exporter
+  cache-metrics-exporter:
+    build:
+      context: ../cache
+      dockerfile: Dockerfile.metrics
+    container_name: mukulah-cache-metrics-exporter
+    ports:
+      - "9122:9122"
+    environment:
+      - NODE_ENV=production
+      - REDIS_CLUSTER_HOSTS=redis-master-1:6379,redis-master-2:6379,redis-master-3:6379
+      - REDIS_PASSWORD=mukulah_redis_cluster_2025
+      - METRICS_PORT=9122
+    depends_on:
+      - redis-master-1
+      - redis-master-2
+      - redis-master-3
+    networks:
+      - monitoring-net
+      - cache_redis-cluster
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9122/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Redis Exporter for detailed Redis metrics
+  redis-exporter-cluster:
+    image: oliver006/redis_exporter:latest
+    container_name: mukulah-redis-exporter-cluster
+    ports:
+      - "9121:9121"
+    environment:
+      - REDIS_ADDR=redis://redis-master-1:6379,redis://redis-master-2:6379,redis://redis-master-3:6379
+      - REDIS_PASSWORD=mukulah_redis_cluster_2025
+      - REDIS_EXPORTER_INCLUDE_SYSTEM_METRICS=true
+      - REDIS_EXPORTER_IS_CLUSTER=true
+      - REDIS_EXPORTER_CHECK_KEYS=cache:*,user:*,product:*,session:*
+    networks:
+      - monitoring-net
+      - cache_redis-cluster
+    restart: unless-stopped
+    depends_on:
+      - redis-master-1
+      - redis-master-2
+      - redis-master-3
+
+  # Cache Load Testing Service
+  cache-load-tester:
+    build:
+      context: ../cache
+      dockerfile: Dockerfile.load-test
+    container_name: mukulah-cache-load-tester
+    environment:
+      - REDIS_CLUSTER_HOSTS=redis-master-1:6379,redis-master-2:6379,redis-master-3:6379
+      - REDIS_PASSWORD=mukulah_redis_cluster_2025
+      - TEST_DURATION=300  # 5 minutes
+      - TEST_CONCURRENCY=50
+      - TEST_INTERVAL=3600  # Run every hour
+    networks:
+      - monitoring-net
+      - cache_redis-cluster
+    restart: unless-stopped
+    depends_on:
+      - cache-metrics-exporter
+
+  # Grafana with cache dashboards
+  grafana-cache:
+    extends:
+      service: grafana
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning
+      - ./grafana/dashboards:/var/lib/grafana/dashboards
+      - ../cache/monitoring/dashboards:/var/lib/grafana/dashboards/cache
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=mukulah_grafana_2025
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_INSTALL_PLUGINS=grafana-piechart-panel,grafana-worldmap-panel,redis-datasource
+      - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/var/lib/grafana/dashboards/cache/cache-overview.json
+
+networks:
+  cache_redis-cluster:
+    external: true
+
+volumes:
+  cache-metrics-data:
+    driver: local
